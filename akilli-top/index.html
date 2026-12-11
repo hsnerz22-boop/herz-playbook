@@ -272,7 +272,7 @@ $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(payload());
 /* ---- bluetooth ---- */
 const SVC=['0000aa80-0000-1000-8000-00805f9b34fb','f000aa80-0451-4000-b000-000000000000','battery_service','device_information'];
 for(let i=0xaa81;i<=0xaa8f;i++)SVC.push(i);
-let device=null,devName='',chars={},retry=null,connecting=false;
+let device=null,devName='',chars={},retry=null,connecting=false,showAll=false;
 const shortU=u=>u.startsWith('0000')?u.slice(4,8):u.slice(0,8);
 function setConn(state,txt){const b=$('bConn');b.classList.toggle('on',state==='on');b.classList.toggle('wait',state==='wait');$('connTx').textContent=txt;}
 
@@ -312,9 +312,10 @@ $('bConn').onclick=async()=>{
   if(device&&device.gatt.connected){msg('Top zaten bağlı.');return;}
   if(device){connect(device);return;}
   try{
-    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'SIQ'},{services:['0000aa80-0000-1000-8000-00805f9b34fb']}],optionalServices:SVC});
-    connect(d);
-  }catch(e){if(!/cancel/i.test(e.message))msg('Top listede çıkmadıysa: Spalding uygulamasını tamamen kapat, topu bir kez döndür ve tekrar dene. <br><small>'+esc(e.message)+'</small>');}
+    const d=await navigator.bluetooth.requestDevice(showAll?{acceptAllDevices:true,optionalServices:SVC}:{filters:[{namePrefix:'SIQ'},{services:['0000aa80-0000-1000-8000-00805f9b34fb']}],optionalServices:SVC});
+    showAll=false;connect(d);
+  }catch(e){showAll=false;msg('Top listede çıkmadı mı? <b>nRF Connect</b> ve <b>Spalding</b> uygulamalarını tamamen kapat (top başka uygulamaya bağlıyken görünmez), topu döndür ve tekrar dene. Yine yoksa <button id="bAll" style="border:0;background:var(--or);color:#fff;border-radius:8px;min-height:40px;padding:0 12px;font-weight:700">Tüm cihazları göster</button> <br><small>'+esc(e.message)+'</small>');
+    const ba=document.getElementById('bAll');if(ba)ba.onclick=()=>{showAll=true;$('bConn').click();};}
 };
 /* daha önce izin verilen topu açılışta kendiliğinden bul */
 (async()=>{
