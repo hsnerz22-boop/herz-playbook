@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Körfezgücü Akıllı Top</title>
+<meta name="theme-color" content="#f4fbf9">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" href="../favicon.png">
+<style>
+:root{--bg:#f4fbf9;--card:#eff5f3;--ink:#1c1e1e;--mute:#78807f;--teal:#7bd8d0;--or:#fd8103;--gr:#129646;--rd:#e5484d;--blue:#1e6ff5}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Roboto Condensed","Arial Narrow",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(86px + env(safe-area-inset-bottom))}
+button{font:inherit;cursor:pointer}
+.en{color:var(--mute);font-weight:500;font-size:.62em;letter-spacing:0}
+.goal{color:var(--gr);font-weight:700;font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:14px 18px 4px}
+.top select{flex:1;border:0;background:none;font:400 27px/1.1 "Roboto Condensed","Arial Narrow",sans-serif;color:var(--ink);appearance:none;-webkit-appearance:none;padding:0}
+.conn{display:flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:9px 14px;min-height:44px;font-weight:700;font-size:15px;background:#222;color:#fff}
+.conn i{width:10px;height:10px;border-radius:50%;background:var(--rd)}
+.conn.on{background:#d9f5ea;color:var(--gr)}.conn.on i{background:var(--gr)}
+.conn.wait i{background:var(--or);animation:bl 1s infinite}@keyframes bl{50%{opacity:.2}}
+.sub{padding:0 18px;font-size:14px}
+.msg{margin:8px 18px 0;padding:10px 12px;border-radius:10px;background:#fff3e6;border:1px solid var(--or);font-size:14px}
+</style>
+<div class="top">
+  <select id="drill" aria-label="Çalışma">
+    <option value="3">3'LÜK ATIŞLAR</option><option value="m">ORTA MESAFE</option><option value="ft">SERBEST ATIŞ</option><option value="l">TURNİKE</option>
+  </select>
+  <button id="bSum" aria-label="Haftalık özet" style="border:0;background:none;width:44px;height:44px;padding:0"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#1c1e1e" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+</div>
+<div class="sub"><span class="en" id="drillEn">(3-POINTERS)</span> · <span class="goal">Yeşil yazılar = Körfezgücü hedefleri</span></div>
+<div style="padding:10px 18px 0"><button class="conn" id="bConn"><i></i><span id="connTx">Topa bağlan</span></button></div>
+<div class="msg" id="msg" hidden></div>
+
+<style>
+.ringw{position:relative;width:min(78vw,340px);aspect-ratio:1;margin:14px auto 0}
+.ringw svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.mid .l{font-weight:700;font-size:20px}.mid .big{font-weight:800;font-size:clamp(56px,17vw,78px);line-height:1}
+.mid .pct{font-weight:800;font-size:34px;line-height:1.1}.mid .sw{font-size:21px}
+.legend{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:10px 18px 0;font-size:15px}
+.legend span{display:flex;align-items:center;gap:6px}.legend b{width:16px;height:16px;border-radius:5px;display:inline-block}
+.tags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 18px 0}
+.tags button{border:0;border-radius:12px;min-height:58px;font-weight:800;font-size:18px;color:#fff}
+.undo{display:flex;justify-content:center;gap:8px;margin-top:8px}
+.undo button{border:1px solid #cfd8d6;background:#fff;border-radius:10px;min-height:40px;padding:0 14px;font-size:14px}
+</style>
+<div class="ringw">
+  <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#e3ecea" stroke-width="4"/><g id="arcs"></g></svg>
+  <div class="mid">
+    <div class="l">ŞUT <span class="en">(SHOOTING)</span></div>
+    <div class="big" id="sFrac">0/0</div>
+    <div class="pct" id="sPct">%0</div>
+    <div class="sw">Filesiz <span id="sSw">0 (%0)</span></div>
+    <div class="en" style="font-size:14px">(Swishes)</div>
+  </div>
+</div>
+<div class="goal" style="text-align:center;margin-top:6px">HEDEF: derin atış (ortanın ~5 cm gerisi)</div>
+<div class="legend">
+  <span><b style="background:var(--blue)"></b>Yakın mesafe <span class="en">(Close)</span></span><span><b style="background:var(--or)"></b>Orta mesafe <span class="en">(Mid)</span></span><span><b style="background:var(--teal)"></b>Uzak mesafe <span class="en">(Long)</span></span>
+</div>
+<div class="tags">
+  <button id="tIn" style="background:var(--gr)">İSABET</button>
+  <button id="tSw" style="background:#2fb7a8">FİLESİZ</button>
+  <button id="tOut" style="background:var(--rd)">KAÇTI</button>
+</div>
+<div class="undo"><button id="tUndo">Son şutu geri al</button></div>
+
+<style>
+.tabs{display:flex;justify-content:space-around;margin:20px 18px 6px}
+.tabs button{border:0;background:none;font-size:19px;font-weight:600;color:var(--mute);padding:6px 4px;border-bottom:3px solid transparent;min-height:44px}
+.tabs button.on{color:var(--ink);border-color:var(--or)}
+.tabs .en{display:block;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 14px}
+.cards .c{background:var(--card);border-radius:18px;padding:12px 11px;min-height:150px;display:flex;flex-direction:column}
+.c h3{margin:0;font-size:clamp(15px,4.3vw,20px);line-height:1.05}
+.c .v{font-weight:800;font-size:clamp(34px,10.5vw,54px);line-height:1;margin-top:auto}
+.c .v small{font-size:.38em;margin-left:2px}
+.c .goal{font-size:clamp(11px,3vw,13px);margin-top:6px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 14px 0}
+.row2 .c .v{font-size:clamp(24px,7.5vw,40px)}
+</style>
+<div class="tabs"><button class="on" data-t="last">Son şut <span class="en">(Last shot)</span></button><button data-t="avg">Antrenman ort. <span class="en">(Session avg.)</span></button></div>
+<div class="cards">
+  <div class="c"><h3>MESAFE<br><span class="en">(DISTANCE)</span></h3><div class="v" id="mDist">–<small>m</small></div><div class="goal">HEDEF: 6,75 m</div></div>
+  <div class="c"><h3>ATIŞ SÜRESİ<br><span class="en">(RELEASE TIME)</span></h3><div class="v" id="mRel">–<small>sn</small></div><div class="goal">HEDEF: &lt;1,0 sn</div></div>
+  <div class="c"><h3>TOP DÖNÜŞÜ<br><span class="en">(SPIN RATE)</span></h3><div class="v" id="mSpin">–<small>tur/sn</small></div><div class="goal">HEDEF: 2,0–2,5</div></div>
+</div>
+<div class="row2">
+  <div class="c"><h3>ŞUT FORMU <span class="en">(SHOT FORM)</span></h3><div class="v" id="mForm">–</div><div class="goal">HEDEF: İSTİKRARLI</div></div>
+  <div class="c"><h3>ŞUT ARKI <span class="en">(SHOT ARC)</span></h3><div class="v" id="mArc">–</div><div class="goal">HEDEF: İDEAL (45°)</div></div>
+</div>
+<p class="sub" style="color:var(--mute);margin-top:10px">Mesafe, atış süresi, form ve ark, topun verisi çözülünce otomatik dolacak. Top dönüşü, sensör ayarı yapılınca canlı gösterilir.</p>
+
+<style>
+.dev{margin:14px;background:#fff;border:1px solid #dfe7e5;border-radius:14px;padding:4px 14px}
+.dev summary{font-weight:700;min-height:46px;display:flex;align-items:center}
+.dev input,.dev select{font:inherit;font-size:16px;border:1px solid #cfd8d6;border-radius:8px;padding:8px;width:100%;background:#fff;color:var(--ink)}
+.dev .r{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.dev .r>*{flex:1 1 130px}
+.dev button{border:0;border-radius:10px;min-height:44px;background:#26302f;color:#fff;font-weight:700;padding:0 12px}
+.dev pre{background:#101615;color:#cfe;font-size:11.5px;border-radius:8px;padding:8px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.fig{position:relative;height:150px}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+</style>
+<details class="dev" id="dev">
+  <summary>Gelişmiş: sensör verisi ve kayıt</summary>
+  <div id="charList" style="font-size:13px;color:var(--mute)">Bağlanınca topun kanalları burada listelenir.</div>
+  <div class="r">
+    <select id="dChar"><option value="">Kanal seç</option></select>
+    <select id="dFmt"><option value="i16le">int16 LE</option><option value="i16be">int16 BE</option><option value="f32le">float32 LE</option></select>
+    <input id="dOff" type="number" value="0" min="0" aria-label="Başlangıç baytı">
+    <input id="dScale" type="number" step="any" value="0.07" aria-label="Jiroskop ölçeği">
+  </div>
+  <div class="fig"><canvas id="cv"></canvas></div>
+  <div class="r">
+    <button id="bRec">Kaydı başlat</button><button id="bJson">JSON indir</button><button id="bCopy">Kopyala</button>
+  </div>
+  <div id="recInfo" style="font-size:13px;color:var(--mute)">Kayıt yok. İSABET/FİLESİZ/KAÇTI işaretleri kayda zamanıyla eklenir.</div>
+  <pre id="log">Henüz veri yok.</pre>
+  <div class="r"><button id="bForget" style="background:#8a2c2c">Kayıtlı topu unut</button></div>
+</details>
+
+<style>
+.sum{position:fixed;inset:0;background:#c3c8c6;z-index:10;overflow:auto;padding:env(safe-area-inset-top) 0 calc(20px + env(safe-area-inset-bottom))}
+.sum[hidden]{display:none}
+.sum .hd{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.sum .hd h2{flex:1;text-align:center;margin:0;font-weight:400;font-size:26px}
+.sum .x{border:1.5px solid #1c1e1e;background:none;border-radius:50%;width:46px;height:46px;font-size:22px}
+.sbox{background:#eef4f2;border-radius:22px;margin:10px 14px;padding:16px}
+.wk{text-align:center;font-size:19px;padding:12px;border-radius:14px;background:#e6ecea;margin:0 14px}
+.top2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}
+.ring2{position:relative;aspect-ratio:1}.ring2 svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring2 .mid .big{font-size:clamp(30px,9vw,44px)}
+.att b{font-size:clamp(40px,12vw,58px);font-weight:800}.att span{font-size:22px;font-weight:700}
+.seg{display:flex;gap:6px;margin:6px 0 10px}.seg button{flex:1;border:1px solid #cfd8d6;background:#fff;border-radius:99px;min-height:42px;font-size:15px}
+.seg button.on{background:#1c1e1e;color:#fff}
+.bars{display:flex;align-items:flex-end;justify-content:center;gap:clamp(10px,4vw,26px);height:260px;padding-top:30px}
+.bars .b{flex:0 1 92px;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}
+.bars .st{width:100%;display:flex;flex-direction:column-reverse;border-radius:6px 6px 0 0;overflow:hidden;position:relative}
+.bars .st div{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;min-height:0}
+.bars .n{font-size:14px;margin-bottom:4px;white-space:nowrap}.bars .lb{font-size:13.5px;margin-top:6px;text-align:center}
+.lg{display:flex;justify-content:center;gap:14px;margin-top:12px;font-size:15px;flex-wrap:wrap}.lg b{display:inline-block;width:15px;height:15px;border-radius:50%;margin-right:5px;vertical-align:-2px}
+.ses{display:flex;justify-content:space-between;align-items:center;font-size:20px}
+.slist{font-size:14px;color:#46504e;margin-top:8px}
+</style>
+<div class="sum" id="sum" hidden>
+  <div class="hd"><button class="x" id="sumX" aria-label="Kapat">←</button><h2>HAFTALIK ÖZET <span class="en">(WEEKLY SUMMARY)</span></h2><span style="width:46px"></span></div>
+  <div class="wk" id="wkRange"></div>
+  <div class="sbox top2">
+    <div class="ring2"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#dbe3e1" stroke-width="5"/><g id="wArcs"></g></svg>
+      <div class="mid"><div class="l" style="font-size:15px">ŞUT <span class="en">(SHOOTING)</span></div><div class="big" id="wFrac">0/0</div><div style="font-weight:800;font-size:20px" id="wPct">%0</div></div></div>
+    <div class="att"><div style="font-size:16px">DENEME <span class="en">(ATTEMPTS)</span></div><b id="wAtt">0</b><span> / <span id="wGoalTx">100</span></span>
+      <div class="goal" style="margin-top:6px">HEDEF: haftada <input id="wGoal" type="number" min="10" step="10" value="100" style="width:64px;font:inherit;font-size:16px;border:1px solid #b9c4c1;border-radius:6px;padding:2px 4px"> şut</div></div>
+  </div>
+  <div class="sbox">
+    <h3 style="margin:0;font-size:22px">Mesafeye göre şutlar <span class="en">(Shots by distance)</span></h3>
+    <div class="seg"><button class="on" data-v="z">Mesafe <span class="en">(Range)</span></button><button data-v="d">Çalışma <span class="en">(Drill)</span></button></div>
+    <div class="bars" id="wBars"></div>
+    <div class="lg"><span><b style="background:#2ea89c"></b>Filesiz <span class="en">(Swish)</span></span><span><b style="background:#7bd8d0"></b>İsabet <span class="en">(Make)</span></span><span><b style="background:#c9e6e4"></b>Kaçtı <span class="en">(Miss)</span></span></div>
+  </div>
+  <div class="sbox"><div class="ses"><span id="wSes">0 antrenman</span><span class="en">(sessions)</span></div><div class="slist" id="wList"></div></div>
+</div>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--or);color:#fff;border:0;width:100%;min-height:76px;padding-bottom:env(safe-area-inset-bottom);font-weight:800;font-size:23px;text-align:center}
+.bar .en{color:#ffe6cc;font-size:13px;display:block}
+</style>
+<button class="bar" id="bSess"><span id="sessTx">ANTRENMANI BAŞLAT</span><span class="en" id="sessEn">(START SESSION)</span></button>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=(t)=>{$('msg').hidden=!t;$('msg').innerHTML=t||'';};
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+
+/* ---- çalışma tipi ---- */
+const EN={'3':'(3-POINTERS)','m':'(MID-RANGE)','ft':'(FREE THROWS)','l':'(LAYUPS)'};
+$('drill').value=store.get('kt_drill','3');$('drillEn').textContent=EN[$('drill').value];
+$('drill').onchange=()=>{store.set('kt_drill',$('drill').value);$('drillEn').textContent=EN[$('drill').value];};
+
+/* ---- şut sayacı + halka ---- */
+// her şut: {r:'in'|'sw'|'out', z:'c'|'m'|'l' (mesafe), d: çalışma}
+const ZONE={'3':'l','m':'m','ft':'m','l':'c'},ZCOL={c:'#1e6ff5',m:'#fd8103',l:'#7bd8d0'},ZDARK={c:'#0f4fc0',m:'#c96400',l:'#2ea89c'};
+let shots=[];
+const made=a=>a.filter(s=>s.r!=='out').length,swc=a=>a.filter(s=>s.r==='sw').length;
+function arcsSvg(list,r,w){const n=list.length,C=2*Math.PI*r,seg=n?C/n:0;
+  return list.map((s,i)=>'<circle cx="50" cy="50" r="'+r+'" fill="none" stroke="'+(s.r==='out'?'#cfe3e0':s.r==='sw'?ZDARK[s.z]:ZCOL[s.z])+'" stroke-width="'+(s.r==='out'?w/2:w)+'" stroke-dasharray="'+Math.max(seg-(n>60?0:0.6),0.3)+' '+C+'" stroke-dashoffset="'+(-i*seg)+'"/>').join('');}
+function drawShots(){
+  const n=shots.length,m=made(shots),sw=swc(shots);
+  $('sFrac').textContent=m+'/'+n;$('sPct').textContent='%'+(n?Math.round(m/n*100):0);
+  $('sSw').textContent=sw+' (%'+(n?Math.round(sw/n*100):0)+')';
+  $('arcs').innerHTML=arcsSvg(shots,44,8);
+}
+const tag=t=>{if(!sessOn)startSess();const d=$('drill').value;shots.push({r:t,z:ZONE[d],d});addPacket('TAG',t);drawShots();saveCur();};
+$('tIn').onclick=()=>tag('in');$('tSw').onclick=()=>tag('sw');$('tOut').onclick=()=>tag('out');
+$('tUndo').onclick=()=>{shots.pop();drawShots();saveCur();};
+
+/* ---- antrenman süresi + kayıt ---- */
+let sessOn=false,sessT0=0,timer=null;
+const fmt=s=>[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');
+const loadSes=()=>{try{return JSON.parse(store.get('kt_sessions','[]'))||[]}catch(e){return []}};
+const saveCur=()=>{if(sessOn)store.set('kt_current',JSON.stringify({t0:sessT0,shots}));};
+function tick(){$('sessTx').textContent=fmt((Date.now()-sessT0)/1000|0)+' | ANTRENMANI BİTİR';}
+function startSess(t0,old){sessOn=true;sessT0=t0||Date.now();shots=old||[];drawShots();tick();
+  timer=setInterval(tick,500);$('sessEn').textContent='(END SESSION)';saveCur();}
+function endSess(){sessOn=false;clearInterval(timer);const n=shots.length,m=made(shots);
+  if(n){const all=loadSes();all.push({t:sessT0,dur:(Date.now()-sessT0)/1000|0,shots});store.set('kt_sessions',JSON.stringify(all.slice(-400)));}
+  store.set('kt_current','');
+  $('sessTx').textContent='ANTRENMANI BAŞLAT';$('sessEn').textContent='(START SESSION)';
+  msg('Antrenman kaydedildi: <b>'+m+'/'+n+'</b> (%'+(n?Math.round(m/n*100):0)+'), süre '+fmt((Date.now()-sessT0)/1000|0)+'. Haftalık özet için sağ üstteki grafik simgesine dokun.');}
+$('bSess').onclick=()=>sessOn?endSess():startSess();
+try{const cur=JSON.parse(store.get('kt_current','')||'null');if(cur&&cur.shots)startSess(cur.t0,cur.shots);}catch(e){}
+drawShots();
+
+/* ---- haftalık özet ---- */
+const AY=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+let wView='z';
+function weekBounds(){const d=new Date();d.setHours(0,0,0,0);const wd=(d.getDay()+6)%7;const a=new Date(d);a.setDate(d.getDate()-wd);const b=new Date(a);b.setDate(a.getDate()+7);return [a,b];}
+function drawSum(){
+  const [a,b]=weekBounds(),e=new Date(b);e.setDate(b.getDate()-1);
+  $('wkRange').textContent=a.getDate()+' '+AY[a.getMonth()]+' – '+e.getDate()+' '+AY[e.getMonth()]+' '+e.getFullYear();
+  const ses=loadSes().filter(s=>s.t>=a.getTime()&&s.t<b.getTime());
+  if(sessOn&&shots.length)ses.push({t:sessT0,dur:(Date.now()-sessT0)/1000|0,shots,live:1});
+  const all=ses.flatMap(s=>s.shots),n=all.length,m=made(all);
+  const goal=+store.get('kt_goal','100')||100;$('wGoal').value=goal;$('wGoalTx').textContent=goal;
+  $('wFrac').textContent=m+'/'+n;$('wPct').textContent='%'+(n?Math.round(m/n*100):0);$('wAtt').textContent=n;
+  $('wArcs').innerHTML=arcsSvg(all,42,9);
+  const groups=wView==='z'?[['c','Yakın','Close'],['m','Orta','Mid'],['l','Uzak','Long']]:[['l','Turnike','Layup'],['m','Orta mesafe','Mid'],['ft','Serbest atış','FT'],['3',"3'lük",'3PT']];
+  const key=wView==='z'?'z':'d',data=groups.map(g=>{const l=all.filter(s=>s[key]===g[0]);return {g,n:l.length,sw:swc(l),mk:made(l)-swc(l)};});
+  const mx=Math.max(1,...data.map(x=>x.n)),H=200;
+  $('wBars').innerHTML=data.map(x=>{const h=x.n/mx*H,miss=x.n-x.sw-x.mk,p=v=>x.n?Math.round(v/x.n*100):0;
+    const part=(v,c,lab)=>'<div style="height:'+(x.n?v/x.n*h:0)+'px;background:'+c+'">'+(v&&(v/x.n*h)>16&&lab?lab:'')+'</div>';
+    return '<div class="b"><div class="n">'+x.n+' şut</div><div class="st" style="height:'+Math.max(h,2)+'px">'+part(x.sw,'#2ea89c','%'+p(x.sw))+part(x.mk,'#7bd8d0','%'+p(x.mk+x.sw))+part(miss,'#c9e6e4','')+'</div><div class="lb">'+x.g[1]+'<br><span class="en">('+x.g[2]+')</span></div></div>';}).join('');
+  $('wSes').textContent=ses.length+' antrenman';
+  $('wList').innerHTML=ses.slice().reverse().map(s=>{const d=new Date(s.t),k=s.shots.length,mm=made(s.shots);
+    return '<div>'+d.getDate()+' '+AY[d.getMonth()]+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · '+mm+'/'+k+' (%'+(k?Math.round(mm/k*100):0)+') · '+fmt(s.dur)+(s.live?' · devam ediyor':'')+'</div>';}).join('')||'Bu hafta kayıtlı antrenman yok.';
+}
+$('bSum').onclick=()=>{drawSum();$('sum').hidden=false;};$('sumX').onclick=()=>{$('sum').hidden=true;};
+$('wGoal').onchange=()=>{store.set('kt_goal',String(Math.max(10,+$('wGoal').value||100)));drawSum();};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));wView=b.dataset.v;drawSum();});
+
+/* ---- sekmeler ---- */
+let tab='last',spinLast=null,spins=[];
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));tab=b.dataset.t;showSpin();});
+function showSpin(){const v=tab==='last'?spinLast:(spins.length?spins.reduce((a,b)=>a+b,0)/spins.length:null);
+  $('mSpin').innerHTML=(v==null?'–':'<span style="color:'+(v>=2&&v<=2.5?'var(--gr)':'inherit')+'">'+v.toFixed(1)+'</span>')+'<small>tur/sn</small>';}
+
+/* ---- kayıt / log ---- */
+let rec=false,recData=[],t0=performance.now(),logLines=[];
+const hex=dv=>Array.from(new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength)).map(b=>b.toString(16).padStart(2,'0')).join(' ');
+function addPacket(ch,data){const t=+((performance.now()-t0)/1000).toFixed(3);
+  if(rec){recData.push({t,ch,data});$('recInfo').textContent='Kaydediliyor: '+recData.length+' paket';}
+  logLines.unshift(t.toFixed(3)+'  '+ch+'  '+data);if(logLines.length>120)logLines.length=120;
+  if($('dev').open)$('log').textContent=logLines.join('\n');}
+$('bRec').onclick=()=>{rec=!rec;if(rec){recData=[];t0=performance.now();}$('bRec').textContent=rec?'Kaydı durdur':'Kaydı başlat';
+  $('recInfo').textContent=rec?'Kaydediliyor: 0 paket':'Kayıt bitti: '+recData.length+' paket';};
+const payload=()=>JSON.stringify({device:devName,drill:$('drill').value,shots,packets:recData});
+$('bJson').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([payload()],{type:'application/json'}));
+  const d=new Date();a.download='top_kaydi_'+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+'_'+d.getHours()+d.getMinutes()+'.json';document.body.append(a);a.click();a.remove();};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(payload());$('recInfo').textContent='Panoya kopyalandı, bana yapıştırabilirsin.';}catch(e){$('recInfo').textContent='Kopyalanamadı.';}};
+
+/* ---- bluetooth ---- */
+const SVC=['0000aa80-0000-1000-8000-00805f9b34fb','f000aa80-0451-4000-b000-000000000000','battery_service','device_information'];
+for(let i=0xaa81;i<=0xaa8f;i++)SVC.push(i);
+let device=null,devName='',chars={},retry=null,connecting=false;
+const shortU=u=>u.startsWith('0000')?u.slice(4,8):u.slice(0,8);
+function setConn(state,txt){const b=$('bConn');b.classList.toggle('on',state==='on');b.classList.toggle('wait',state==='wait');$('connTx').textContent=txt;}
+
+if(!navigator.bluetooth){
+  setConn('off','Bluetooth yok');
+  msg(isIOS?'iPhone\'da topa bağlanmak için bu sayfayı <b>Bluefy</b> uygulamasında aç. Safari ve Chrome Bluetooth\'a izin vermiyor. Şut sayacı burada da çalışır.'
+           :'Bu tarayıcı Bluetooth desteklemiyor. Android\'de Chrome ile aç.');
+}
+
+async function connect(dev){
+  if(connecting)return;connecting=true;device=dev;devName=dev.name||'SIQ';
+  if(!dev._kg){dev._kg=1;dev.addEventListener('gattserverdisconnected',()=>{setConn('wait','Top uykuda…');msg('Top uykuya geçti. Topu eline al ya da bir kez döndür; program kendisi tekrar bağlanacak.');autoRetry();});}
+  setConn('wait','Bağlanıyor…');
+  try{
+    const srv=await dev.gatt.connect();
+    clearInterval(retry);retry=null;
+    const services=await srv.getPrimaryServices();
+    let html='',sel='<option value="">Kanal seç</option>',firstNotify='';chars={};
+    for(const s of services){html+='<div style="margin-top:6px"><b>Servis '+esc(s.uuid)+'</b></div>';
+      for(const c of await s.getCharacteristics()){
+        const p=c.properties,id=shortU(c.uuid);chars[id]=c;
+        html+='<div>• '+esc(c.uuid)+' ('+[p.read&&'oku',p.write&&'yaz',p.writeWithoutResponse&&'yaz-hızlı',p.notify&&'bildirim',p.indicate&&'gösterge'].filter(Boolean).join(', ')+')</div>';
+        sel+='<option value="'+esc(id)+'">'+esc(id)+'</option>';
+        if(p.read){try{const v=await c.readValue();addPacket(id+' OKU',hex(v));if(/2a19/.test(c.uuid))setConn('on','Bağlı · pil %'+v.getUint8(0));}catch(e){}}
+        if(p.notify||p.indicate){try{await c.startNotifications();if(!c._kg){c._kg=1;c.addEventListener('characteristicvaluechanged',ev=>onData(id,ev.target.value));}if(!firstNotify&&/aa8/i.test(s.uuid))firstNotify=id;}catch(e){addPacket(id,'bildirim açılamadı');}}
+      }}
+    $('charList').innerHTML=html;$('dChar').innerHTML=sel;$('dChar').value=store.get('kt_char',firstNotify);
+    if(!$('connTx').textContent.startsWith('Bağlı'))setConn('on','Bağlı · '+devName);
+    msg('');store.set('kt_known','1');
+  }catch(e){setConn('wait','Top uykuda…');msg('Top şu an uyanık değil. Topu eline al ya da bir kez döndür; program birkaç saniyede bir tekrar dener.');autoRetry();}
+  connecting=false;
+}
+function autoRetry(){if(retry||!device)return;retry=setInterval(()=>{if(device&&!device.gatt.connected&&!connecting)connect(device);},3000);}
+
+$('bConn').onclick=async()=>{
+  if(!navigator.bluetooth)return;
+  if(device&&device.gatt.connected){msg('Top zaten bağlı.');return;}
+  if(device){connect(device);return;}
+  try{
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'SIQ'},{services:['0000aa80-0000-1000-8000-00805f9b34fb']}],optionalServices:SVC});
+    connect(d);
+  }catch(e){if(!/cancel/i.test(e.message))msg('Top listede çıkmadıysa: Spalding uygulamasını tamamen kapat, topu bir kez döndür ve tekrar dene. <br><small>'+esc(e.message)+'</small>');}
+};
+/* daha önce izin verilen topu açılışta kendiliğinden bul */
+(async()=>{
+  if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
+  try{const list=await navigator.bluetooth.getDevices();const d=list.find(x=>/^SIQ/i.test(x.name||''))||list[0];
+    if(d){device=d;setConn('wait','Top aranıyor…');connect(d);}}catch(e){}
+})();
+$('bForget').onclick=async()=>{try{if(device){if(device.gatt.connected)device.gatt.disconnect();if(device.forget)await device.forget();}}catch(e){}
+  device=null;clearInterval(retry);retry=null;setConn('off','Topa bağlan');msg('Kayıtlı top silindi.');};
+$('dChar').onchange=()=>store.set('kt_char',$('dChar').value);
+$('dev').addEventListener('toggle',()=>{if($('dev').open){$('log').textContent=logLines.join('\n')||'Henüz veri yok.';draw();}});
+
+/* ---- çözümleyici ---- */
+const hist=[[],[],[]],N=150;
+function decode(dv){const f=$('dFmt').value,o=+$('dOff').value||0,sz=f==='f32le'?4:2;if(dv.byteLength<o+sz*3)return null;
+  const r=i=>f==='i16le'?dv.getInt16(o+i*sz,true):f==='i16be'?dv.getInt16(o+i*sz,false):dv.getFloat32(o+i*sz,true);return [r(0),r(1),r(2)];}
+let lastSpinT=0;
+function onData(id,dv){
+  addPacket(id,hex(dv));
+  if(id!==$('dChar').value)return;const v=decode(dv);if(!v)return;
+  v.forEach((x,i)=>{hist[i].push(x);if(hist[i].length>N)hist[i].shift();});
+  const rps=Math.hypot(...v)*(+$('dScale').value||0)/360;
+  if(rps>0.8&&rps<6){spinLast=rps;const now=performance.now();if(now-lastSpinT>1500){spins.push(rps);lastSpinT=now;}showSpin();}
+  if($('dev').open)draw();
+}
+const cv=$('cv'),cols=['#fd8103','#129646','#1e6ff5'];
+function draw(){const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;const dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
+  const g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);g.strokeStyle='#dfe7e5';g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.stroke();
+  let mx=1;hist.forEach(h=>h.forEach(x=>{mx=Math.max(mx,Math.abs(x));}));
+  hist.forEach((h,i)=>{g.strokeStyle=cols[i];g.lineWidth=2;g.beginPath();h.forEach((x,j)=>{const px=j/(N-1)*W,py=H/2-x/mx*(H/2-6);j?g.lineTo(px,py):g.moveTo(px,py);});g.stroke();});}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+}
+</script>
+</body>
+</html>
