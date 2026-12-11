@@ -37,7 +37,7 @@ button{font:inherit;cursor:pointer}
   <button id="bSum" aria-label="Haftalık özet" style="border:0;background:none;width:44px;height:44px;padding:0"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#1c1e1e" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
 </div>
 <div class="sub"><span class="en" id="drillEn">(3-POINTERS)</span> · <span class="goal">Yeşil yazılar = Körfezgücü hedefleri</span></div>
-<div style="padding:10px 18px 0"><button class="conn" id="bConn"><i></i><span id="connTx">Topa bağlan</span></button></div>
+<div style="padding:10px 18px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="conn" id="bConn"><i></i><span id="connTx">Topa bağlan</span></button><button id="bAll" style="border:1px solid #cfd8d6;background:#fff;border-radius:99px;min-height:44px;padding:0 14px;font-size:15px">Tüm cihazları göster</button></div>
 <div class="msg" id="msg" hidden></div>
 
 <style>
@@ -271,8 +271,8 @@ $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(payload());
 
 /* ---- bluetooth ---- */
 const SVC=['0000aa80-0000-1000-8000-00805f9b34fb','f000aa80-0451-4000-b000-000000000000','battery_service','device_information'];
-for(let i=0xaa81;i<=0xaa8f;i++)SVC.push(i);
-let device=null,devName='',chars={},retry=null,connecting=false,showAll=false;
+for(let i=0xaa81;i<=0xaa8f;i++)SVC.push('0000'+i.toString(16)+'-0000-1000-8000-00805f9b34fb');
+let device=null,devName='',chars={},retry=null,connecting=false;
 const shortU=u=>u.startsWith('0000')?u.slice(4,8):u.slice(0,8);
 function setConn(state,txt){const b=$('bConn');b.classList.toggle('on',state==='on');b.classList.toggle('wait',state==='wait');$('connTx').textContent=txt;}
 
@@ -307,20 +307,26 @@ async function connect(dev){
 }
 function autoRetry(){if(retry||!device)return;retry=setInterval(()=>{if(device&&!device.gatt.connected&&!connecting)connect(device);},3000);}
 
-$('bConn').onclick=async()=>{
+async function pick(all){
+  try{
+    const opts=all?{acceptAllDevices:true,optionalServices:SVC}:{filters:[{namePrefix:'SIQ'}],optionalServices:SVC};
+    const d=await navigator.bluetooth.requestDevice(opts);
+    connect(d);
+  }catch(e){
+    msg('<b>Liste açılamadı ya da top seçilmedi.</b><br>Hata: <code>'+esc(e.name+': '+e.message)+'</code><br>Bu hata yazısının ekran görüntüsünü Claude\'a at.<br><br>nRF Connect ve Spalding uygulamalarını tamamen kapat, topu döndür ve tekrar dene.');
+  }
+}
+$('bConn').onclick=()=>{
   if(!navigator.bluetooth)return;
   if(device&&device.gatt.connected){msg('Top zaten bağlı.');return;}
-  if(device){connect(device);return;}
-  try{
-    const d=await navigator.bluetooth.requestDevice(showAll?{acceptAllDevices:true,optionalServices:SVC}:{filters:[{namePrefix:'SIQ'},{services:['0000aa80-0000-1000-8000-00805f9b34fb']}],optionalServices:SVC});
-    showAll=false;connect(d);
-  }catch(e){showAll=false;msg('Top listede çıkmadı mı? <b>nRF Connect</b> ve <b>Spalding</b> uygulamalarını tamamen kapat (top başka uygulamaya bağlıyken görünmez), topu döndür ve tekrar dene. Yine yoksa <button id="bAll" style="border:0;background:var(--or);color:#fff;border-radius:8px;min-height:40px;padding:0 12px;font-weight:700">Tüm cihazları göster</button> <br><small>'+esc(e.message)+'</small>');
-    const ba=document.getElementById('bAll');if(ba)ba.onclick=()=>{showAll=true;$('bConn').click();};}
+  if(device&&/^SIQ/i.test(device.name||'')){connect(device);return;}
+  pick(false);
 };
+$('bAll').onclick=()=>{if(navigator.bluetooth)pick(true);};
 /* daha önce izin verilen topu açılışta kendiliğinden bul */
 (async()=>{
   if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return;
-  try{const list=await navigator.bluetooth.getDevices();const d=list.find(x=>/^SIQ/i.test(x.name||''))||list[0];
+  try{const list=await navigator.bluetooth.getDevices();const d=list.find(x=>/^SIQ/i.test(x.name||''));
     if(d){device=d;setConn('wait','Top aranıyor…');connect(d);}}catch(e){}
 })();
 $('bForget').onclick=async()=>{try{if(device){if(device.gatt.connected)device.gatt.disconnect();if(device.forget)await device.forget();}}catch(e){}
